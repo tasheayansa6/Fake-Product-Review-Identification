@@ -7,11 +7,11 @@ Pipeline:
   3. Final evaluation       — held-out test set (80/20 split)
   4. Persist best models    — saved to models/
   5. Visualisations         — confusion matrices, comparison bar chart,
-                              CV box-plot, ROC curves
+                              CV box-plot, ROC curves, learning curves
 """
 
+import os                          # Issue #11: removed duplicate import
 import sys
-import os
 import warnings
 import numpy as np
 import pandas as pd
@@ -29,6 +29,7 @@ from sklearn.model_selection import (
     GridSearchCV,
     StratifiedKFold,
     cross_validate,
+    learning_curve,          # Issue #7: learning curves
 )
 from sklearn.metrics import (
     accuracy_score,
@@ -427,6 +428,78 @@ class MLModelTrainer:
         plt.show()
         print(f"  Saved → {path}")
 
+    def plot_learning_curves(self, X_full, y_full, cv: int = 5):
+        """
+        Issue #7 — Learning curves for all models.
+
+        Shows training score vs cross-validation score as training set size
+        grows. Reveals overfitting, underfitting, and whether more data helps.
+        """
+        os.makedirs(_IMG_DIR, exist_ok=True)
+        model_names = list(self.models.keys())
+        colors      = ['#667eea', '#764ba2', '#10b981', '#f59e0b']
+        train_sizes = np.linspace(0.1, 1.0, 8)
+
+        fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+        axes = axes.ravel()
+
+        for idx, (name, color) in enumerate(zip(model_names, colors)):
+            model = self.models[name]
+            ax    = axes[idx]
+
+            print(f"  [{name}] Computing learning curve …")
+            train_sz, train_scores, val_scores = learning_curve(
+                model, X_full, y_full,
+                train_sizes = train_sizes,
+                cv          = StratifiedKFold(n_splits=cv, shuffle=True, random_state=42),
+                scoring     = 'f1',
+                n_jobs      = -1,
+            )
+
+            train_mean = train_scores.mean(axis=1)
+            train_std  = train_scores.std(axis=1)
+            val_mean   = val_scores.mean(axis=1)
+            val_std    = val_scores.std(axis=1)
+
+            ax.plot(train_sz, train_mean, 'o-', color=color,
+                    label='Training F1', linewidth=2)
+            ax.fill_between(train_sz,
+                            train_mean - train_std,
+                            train_mean + train_std,
+                            alpha=0.15, color=color)
+
+            ax.plot(train_sz, val_mean, 's--', color=color,
+                    label='CV F1', linewidth=2, alpha=0.8)
+            ax.fill_between(train_sz,
+                            val_mean - val_std,
+                            val_mean + val_std,
+                            alpha=0.10, color=color)
+
+            ax.set_title(name.replace('_', ' ').title(), fontsize=12, fontweight='bold')
+            ax.set_xlabel('Training Set Size', fontsize=10)
+            ax.set_ylabel('F1-Score', fontsize=10)
+            ax.set_ylim(0.60, 1.05)
+            ax.legend(fontsize=9)
+            ax.grid(alpha=0.3)
+
+            # Annotate final gap
+            gap = train_mean[-1] - val_mean[-1]
+            ax.annotate(
+                f'Gap={gap:.3f}',
+                xy=(train_sz[-1], val_mean[-1]),
+                xytext=(-60, -20), textcoords='offset points',
+                fontsize=8, color='gray',
+                arrowprops=dict(arrowstyle='->', color='gray', lw=0.8),
+            )
+
+        plt.suptitle('Learning Curves — All Tuned Models (F1-Score)',
+                     fontsize=14, y=1.01)
+        plt.tight_layout()
+        path = os.path.join(_IMG_DIR, 'learning_curves.png')
+        plt.savefig(path, dpi=150, bbox_inches='tight')
+        plt.show()
+        print(f"  Saved → {path}")
+
     def print_tuning_summary(self):
         """Print a clean table of best hyperparameters found."""
         print("\n" + "=" * 60)
@@ -502,5 +575,6 @@ if __name__ == "__main__":
     trainer.plot_model_comparison()
     trainer.plot_cv_boxplot()
     trainer.plot_roc_curves()
+    trainer.plot_learning_curves(X_full, y_full)   # Issue #7
 
     print("\n✓ Training pipeline completed successfully.")
