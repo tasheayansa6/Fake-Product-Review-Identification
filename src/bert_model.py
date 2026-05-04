@@ -1,3 +1,15 @@
+"""
+bert_model.py — BERT fine-tuning for fake review detection.
+
+Usage (training):
+    python src/bert_model.py
+
+The trained model is saved to models/bert_model/ and can be loaded
+by app.py for inference via the /predict endpoint.
+"""
+
+import os
+import sys
 import pandas as pd
 import numpy as np
 import torch
@@ -5,292 +17,249 @@ from torch.utils.data import Dataset, DataLoader
 from transformers import BertTokenizer, BertForSequenceClassification
 from torch.optim import AdamW
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, classification_report, confusion_matrix
-import pickle
-import matplotlib.pyplot as plt
-import seaborn as sns
+from sklearn.metrics import (
+    accuracy_score, precision_score, recall_score,
+    f1_score, classification_report, confusion_matrix,
+)
 from tqdm import tqdm
 
-# Set device
-device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-print(f"Using device: {device}")
+# ── Paths ─────────────────────────────────────────────────────────────────────
+_SRC_DIR    = os.path.dirname(os.path.abspath(__file__))
+_ROOT_DIR   = os.path.join(_SRC_DIR, '..')
+DATA_PATH   = os.path.join(_ROOT_DIR, 'data', 'deceptive-opinion.csv')
+BERT_SAVE   = os.path.join(_ROOT_DIR, 'models', 'bert_model')
 
+# ── Device ────────────────────────────────────────────────────────────────────
+device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 class ReviewDataset(Dataset):
-    """Custom dataset for BERT training"""
-    def __init__(self, texts, labels, tokenizer, max_len=512):
-        self.texts = texts
-        self.labels = labels
+    """PyTorch Dataset — tokenises raw review text for BERT."""
+
+    def __init__(self, texts, labels, tokenizer, max_len: int = 256):
+        self.texts     = texts
+        self.labels    = labels
         self.tokenizer = tokenizer
-        self.max_len = max_len
-    
+        self.max_len   = max_len
+
     def __len__(self):
         return len(self.texts)
-    
+
     def __getitem__(self, idx):
-        text = str(self.texts[idx])
-        label = self.labels[idx]
-        
-        encoding = self.tokenizer.encode_plus(
-            text,
-            add_special_tokens=True,
-            max_length=self.max_len,
-            return_token_type_ids=False,
-            padding='max_length',
-            truncation=True,
-            return_attention_mask=True,
-            return_tensors='pt',
+        encoding = self.tokenizer(
+            str(self.texts[idx]),
+            add_special_tokens  = True,
+            max_length          = self.max_len,
+            padding             = 'max_length',
+            truncation          = True,
+            return_attention_mask = True,
+            return_tensors      = 'pt',
         )
-        
         return {
-            'input_ids': encoding['input_ids'].flatten(),
+            'input_ids':      encoding['input_ids'].flatten(),
             'attention_mask': encoding['attention_mask'].flatten(),
-            'labels': torch.tensor(label, dtype=torch.long)
+            'labels':         torch.tensor(int(self.labels[idx]), dtype=torch.long),
         }
 
+
+# ══════════════════════════════════════════════════════════════════════════════
 class BERTTrainer:
-    def __init__(self, model_name='bert-base-uncased', max_len=512, batch_size=16, epochs=3):
+    """Fine-tunes bert-base-uncased for binary fake-review classification."""
+
+    def __init__(
+        self,
+        model_name: str = 'bert-base-uncased',
+        max_len:    int = 256,
+        batch_size: int = 8,
+        epochs:     int = 3,
+        lr:         float = 2e-5,
+    ):
         self.model_name = model_name
-        self.max_len = max_len
+        self.max_len    = max_len
         self.batch_size = batch_size
-        self.epochs = epochs
-        self.tokenizer = BertTokenizer.from_pretrained(model_name)
-        self.model = None
-        self.device = device
-        
-    def prepare_data(self, X_train, X_test, y_train, y_test):
-        """Prepare data loaders for BERT"""
-        # Convert to lists if needed
-        if hasattr(X_train, 'values'):
-            X_train = X_train.values
-        if hasattr(X_test, 'values'):
-            X_test = X_test.values
-        if hasattr(y_train, 'values'):
-            y_train = y_train.values
-        if hasattr(y_test, 'values'):
-            y_test = y_test.values
-            
-        # Create datasets
-        train_dataset = ReviewDataset(X_train, y_train, self.tokenizer, self.max_len)
-        test_dataset = ReviewDataset(X_test, y_test, self.tokenizer, self.max_len)
-        
-        # Create data loaders
-        train_loader = DataLoader(train_dataset, batch_size=self.batch_size, shuffle=True)
-        test_loader = DataLoader(test_dataset, batch_size=self.batch_size, shuffle=False)
-        
-        return train_loader, test_loader
-    
-    def train_epoch(self, model, data_loader, optimizer):
-        """Train for one epoch"""
-        model = model.train()
-        total_loss = 0
-        
-        for batch in tqdm(data_loader, desc="Training"):
-            input_ids = batch['input_ids'].to(self.device)
-            attention_mask = batch['attention_mask'].to(self.device)
-            labels = batch['labels'].to(self.device)
-            
+        self.epochs     = epochs
+        self.lr         = lr
+        self.device     = device
+        self.model      = None
+        self.tokenizer  = BertTokenizer.from_pretrained(model_name)
+        print(f"Device: {device}")
+
+    # ── Data loaders ──────────────────────────────────────────────────────────
+    def _make_loaders(self, X_train, X_test, y_train, y_test):
+        def _vals(x):
+            return x.values if hasattr(x, 'values') else x
+
+        train_ds = ReviewDataset(_vals(X_train), _vals(y_train),
+                                 self.tokenizer, self.max_len)
+        test_ds  = ReviewDataset(_vals(X_test),  _vals(y_test),
+                                 self.tokenizer, self.max_len)
+        return (
+            DataLoader(train_ds, batch_size=self.batch_size, shuffle=True,
+                       num_workers=0, pin_memory=False),
+            DataLoader(test_ds,  batch_size=self.batch_size, shuffle=False,
+                       num_workers=0, pin_memory=False),
+        )
+
+    # ── Single epoch ──────────────────────────────────────────────────────────
+    def _train_epoch(self, loader, optimizer) -> float:
+        self.model.train()
+        total_loss = 0.0
+        for batch in tqdm(loader, desc='  train', leave=False):
+            ids   = batch['input_ids'].to(self.device)
+            mask  = batch['attention_mask'].to(self.device)
+            lbls  = batch['labels'].to(self.device)
             optimizer.zero_grad()
-            
-            outputs = model(
-                input_ids=input_ids,
-                attention_mask=attention_mask,
-                labels=labels
-            )
-            
-            loss = outputs.loss
-            total_loss += loss.item()
-            
-            loss.backward()
+            out   = self.model(input_ids=ids, attention_mask=mask, labels=lbls)
+            out.loss.backward()
+            torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
             optimizer.step()
-        
-        avg_loss = total_loss / len(data_loader)
-        return avg_loss
-    
-    def evaluate(self, model, data_loader):
-        """Evaluate the model"""
-        model = model.eval()
-        predictions = []
-        actual_labels = []
-        
+            total_loss += out.loss.item()
+        return total_loss / len(loader)
+
+    # ── Evaluation ────────────────────────────────────────────────────────────
+    def _evaluate(self, loader) -> dict:
+        self.model.eval()
+        preds, actuals = [], []
         with torch.no_grad():
-            for batch in tqdm(data_loader, desc="Evaluating"):
-                input_ids = batch['input_ids'].to(self.device)
-                attention_mask = batch['attention_mask'].to(self.device)
-                labels = batch['labels'].to(self.device)
-                
-                outputs = model(
-                    input_ids=input_ids,
-                    attention_mask=attention_mask
-                )
-                
-                logits = outputs.logits
-                preds = torch.argmax(logits, dim=1)
-                
-                predictions.extend(preds.cpu().numpy())
-                actual_labels.extend(labels.cpu().numpy())
-        
-        # Calculate metrics
-        accuracy = accuracy_score(actual_labels, predictions)
-        precision = precision_score(actual_labels, predictions)
-        recall = recall_score(actual_labels, predictions)
-        f1 = f1_score(actual_labels, predictions)
-        conf_matrix = confusion_matrix(actual_labels, predictions)
-        
+            for batch in tqdm(loader, desc='  eval ', leave=False):
+                ids  = batch['input_ids'].to(self.device)
+                mask = batch['attention_mask'].to(self.device)
+                out  = self.model(input_ids=ids, attention_mask=mask)
+                preds.extend(torch.argmax(out.logits, dim=1).cpu().numpy())
+                actuals.extend(batch['labels'].numpy())
         return {
-            'accuracy': accuracy,
-            'precision': precision,
-            'recall': recall,
-            'f1_score': f1,
-            'confusion_matrix': conf_matrix,
-            'predictions': predictions,
-            'actual_labels': actual_labels
+            'accuracy':  round(accuracy_score(actuals, preds),  4),
+            'precision': round(precision_score(actuals, preds), 4),
+            'recall':    round(recall_score(actuals, preds),    4),
+            'f1_score':  round(f1_score(actuals, preds),        4),
+            'confusion_matrix': confusion_matrix(actuals, preds),
+            'report': classification_report(actuals, preds,
+                                            target_names=['Genuine', 'Fake']),
         }
-    
-    def train(self, X_train, X_test, y_train, y_test):
-        """Train BERT model"""
-        print("Initializing BERT model...")
+
+    # ── Full training loop ────────────────────────────────────────────────────
+    def train(self, X_train, X_test, y_train, y_test) -> dict:
+        print(f"\nInitialising BERT ({self.model_name}) …")
         self.model = BertForSequenceClassification.from_pretrained(
-            self.model_name,
-            num_labels=2  # Binary classification
+            self.model_name, num_labels=2
+        ).to(self.device)
+
+        train_loader, test_loader = self._make_loaders(
+            X_train, X_test, y_train, y_test
         )
-        self.model.to(self.device)
-        
-        # Prepare data
-        train_loader, test_loader = self.prepare_data(X_train, X_test, y_train, y_test)
-        
-        # Setup optimizer
-        optimizer = AdamW(self.model.parameters(), lr=2e-5)
-        
-        # Training loop
-        print(f"Training BERT for {self.epochs} epochs...")
-        train_losses = []
-        
-        for epoch in range(self.epochs):
-            print(f"\nEpoch {epoch + 1}/{self.epochs}")
-            
-            # Train
-            train_loss = self.train_epoch(self.model, train_loader, optimizer)
-            train_losses.append(train_loss)
-            print(f"Training loss: {train_loss:.4f}")
-            
-            # Evaluate
-            metrics = self.evaluate(self.model, test_loader)
-            print(f"Validation - Accuracy: {metrics['accuracy']:.4f}, "
-                  f"Precision: {metrics['precision']:.4f}, "
-                  f"Recall: {metrics['recall']:.4f}, "
-                  f"F1-Score: {metrics['f1_score']:.4f}")
-        
-        # Final evaluation
-        print("\nFinal evaluation...")
-        final_metrics = self.evaluate(self.model, test_loader)
-        
-        return final_metrics, train_losses
-    
-    def save_model(self, save_path='bert_model'):
-        """Save the trained model"""
-        if self.model:
-            self.model.save_pretrained(save_path)
-            self.tokenizer.save_pretrained(save_path)
-            print(f"Model saved to {save_path}")
-        else:
-            print("No model to save")
-    
-    def load_model(self, load_path='bert_model'):
-        """Load a trained model"""
-        self.model = BertForSequenceClassification.from_pretrained(load_path)
-        self.tokenizer = BertTokenizer.from_pretrained(load_path)
-        self.model.to(self.device)
-        print(f"Model loaded from {load_path}")
-    
-    def predict(self, text):
-        """Make prediction on a single text"""
-        if not self.model:
-            print("Model not loaded")
-            return None
-        
-        # Tokenize
-        encoding = self.tokenizer.encode_plus(
-            text,
-            add_special_tokens=True,
-            max_length=self.max_len,
-            return_token_type_ids=False,
-            padding='max_length',
-            truncation=True,
-            return_attention_mask=True,
-            return_tensors='pt',
-        )
-        
-        input_ids = encoding['input_ids'].to(self.device)
-        attention_mask = encoding['attention_mask'].to(self.device)
-        
-        # Predict
-        with torch.no_grad():
-            outputs = self.model(
-                input_ids=input_ids,
-                attention_mask=attention_mask
+        optimizer = AdamW(self.model.parameters(), lr=self.lr)
+
+        print(f"Training for {self.epochs} epoch(s) …")
+        for epoch in range(1, self.epochs + 1):
+            loss    = self._train_epoch(train_loader, optimizer)
+            metrics = self._evaluate(test_loader)
+            print(
+                f"  Epoch {epoch}/{self.epochs} — "
+                f"loss={loss:.4f}  acc={metrics['accuracy']:.4f}  "
+                f"f1={metrics['f1_score']:.4f}"
             )
-            logits = outputs.logits
-            probs = torch.softmax(logits, dim=1)
-            prediction = torch.argmax(logits, dim=1).item()
-            confidence = probs[0][prediction].item()
-        
+
+        print("\nFinal evaluation:")
+        final = self._evaluate(test_loader)
+        print(final['report'])
+        return final
+
+    # ── Save / load ───────────────────────────────────────────────────────────
+    def save(self, path: str = BERT_SAVE):
+        if self.model is None:
+            raise RuntimeError("No model to save — call train() first.")
+        os.makedirs(path, exist_ok=True)
+        self.model.save_pretrained(path)
+        self.tokenizer.save_pretrained(path)
+        print(f"BERT model saved → {path}")
+
+    def load(self, path: str = BERT_SAVE):
+        self.model     = BertForSequenceClassification.from_pretrained(path).to(self.device)
+        self.tokenizer = BertTokenizer.from_pretrained(path)
+        self.model.eval()
+        print(f"BERT model loaded ← {path}")
+
+    # ── Single-text inference ─────────────────────────────────────────────────
+    def predict(self, text: str) -> dict:
+        """
+        Returns:
+            prediction  : 0 = genuine, 1 = fake
+            label       : 'genuine' | 'fake'
+            confidence  : probability of predicted class (0–1)
+            prob_genuine: probability of class 0
+            prob_fake   : probability of class 1
+        """
+        if self.model is None:
+            raise RuntimeError("Model not loaded — call load() first.")
+        enc = self.tokenizer(
+            text,
+            add_special_tokens   = True,
+            max_length           = self.max_len,
+            padding              = 'max_length',
+            truncation           = True,
+            return_attention_mask= True,
+            return_tensors       = 'pt',
+        )
+        with torch.no_grad():
+            out   = self.model(
+                input_ids      = enc['input_ids'].to(self.device),
+                attention_mask = enc['attention_mask'].to(self.device),
+            )
+            probs = torch.softmax(out.logits, dim=1)[0].cpu().tolist()
+            pred  = int(torch.argmax(out.logits, dim=1).item())
+
         return {
-            'prediction': prediction,
-            'confidence': confidence,
-            'label': 'deceptive' if prediction == 1 else 'truthful'
+            'prediction':   pred,
+            'label':        'fake' if pred == 1 else 'genuine',
+            'confidence':   round(max(probs) * 100, 1),
+            'prob_genuine': round(probs[0] * 100, 1),
+            'prob_fake':    round(probs[1] * 100, 1),
         }
 
-def load_original_data():
-    """Load the original dataset for BERT"""
-    df = pd.read_csv('deceptive-opinion.csv')
-    
-    # Use original text (not preprocessed)
-    X = df['text'].values
-    y = df['deceptive'].map({'truthful': 0, 'deceptive': 1}).values
-    
-    # Split data
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
-    )
-    
-    return X_train, X_test, y_train, y_test
+    @property
+    def is_loaded(self) -> bool:
+        return self.model is not None
 
-if __name__ == "__main__":
-    # Load data
-    X_train, X_test, y_train, y_test = load_original_data()
-    
-    # Initialize trainer
-    trainer = BERTTrainer(
-        max_len=256,  # Reduced for faster training
-        batch_size=8,  # Reduced batch size for memory
-        epochs=2  # Reduced epochs for demo
-    )
-    
-    # Train model
-    metrics, train_losses = trainer.train(X_train, X_test, y_train, y_test)
-    
-    # Save model
-    trainer.save_model()
-    
-    # Print results
-    print("\nBERT Model Results:")
-    print(f"Accuracy: {metrics['accuracy']:.4f}")
-    print(f"Precision: {metrics['precision']:.4f}")
-    print(f"Recall: {metrics['recall']:.4f}")
-    print(f"F1-Score: {metrics['f1_score']:.4f}")
-    
-    # Test with sample reviews
-    print("\nTesting with sample reviews...")
-    sample_reviews = [
-        "This hotel was amazing! The staff was incredibly helpful and the room was spotless. I would definitely stay here again.",
-        "I had the worst experience at this hotel. The room was dirty and the staff was rude. Never coming back.",
-        "The hotel exceeded all my expectations. Beautiful decor, comfortable beds, and excellent service. Highly recommend!",
-        "Terrible customer service. They lost my reservation and made me wait for hours. The room was nothing like the pictures."
-    ]
-    
-    for review in sample_reviews:
-        result = trainer.predict(review)
-        print(f"\nReview: {review[:50]}...")
-        print(f"Prediction: {result['label']} (confidence: {result['confidence']:.4f})")
-    
-    print("\nBERT training completed successfully!")
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  Helpers for app.py
+# ══════════════════════════════════════════════════════════════════════════════
+def load_bert_for_inference(path: str = BERT_SAVE) -> 'BERTTrainer':
+    """
+    Convenience function used by app.py.
+    Returns a ready-to-use BERTTrainer with the model loaded.
+    Raises FileNotFoundError if the model hasn't been trained yet.
+    """
+    if not os.path.isdir(path):
+        raise FileNotFoundError(
+            f"BERT model not found at '{path}'. "
+            "Run  python src/bert_model.py  to train it first."
+        )
+    trainer = BERTTrainer()
+    trainer.load(path)
+    return trainer
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  Entry point — train and save
+# ══════════════════════════════════════════════════════════════════════════════
+def _load_data():
+    df = pd.read_csv(DATA_PATH)
+    X  = df['text'].values
+    y  = df['deceptive'].map({'truthful': 0, 'deceptive': 1}).values
+    return train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
+
+
+if __name__ == '__main__':
+    X_train, X_test, y_train, y_test = _load_data()
+
+    trainer = BERTTrainer(max_len=256, batch_size=8, epochs=3)
+    metrics = trainer.train(X_train, X_test, y_train, y_test)
+    trainer.save()
+
+    print("\nBERT training complete.")
+    print(f"  Accuracy  : {metrics['accuracy']}")
+    print(f"  Precision : {metrics['precision']}")
+    print(f"  Recall    : {metrics['recall']}")
+    print(f"  F1-Score  : {metrics['f1_score']}")
