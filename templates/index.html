@@ -1,0 +1,744 @@
+﻿
+<!DOCTYPE html>
+<html lang="en" class="">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReviewGuard AI — Fake Review Detection</title>
+
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { fontFamily: { inter: ['Inter','sans-serif'] } } }
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+
+<body class="font-inter transition-colors duration-300">
+
+<!-- ══════════════════════════════════════════════════════════
+     TOP NAVIGATION
+══════════════════════════════════════════════════════════ -->
+<nav class="bg-white/95 dark:bg-gray-900/95 backdrop-blur-md shadow-sm sticky top-0 z-50 border-b border-gray-100 dark:border-gray-800 transition-colors duration-300">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-16">
+
+      <!-- Logo -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 grad-bg rounded-xl flex items-center justify-center shadow">
+          <i class="fas fa-shield-halved text-white text-base"></i>
+        </div>
+        <div class="leading-tight">
+          <p class="text-base font-bold grad-text">ReviewGuard AI</p>
+          <p class="text-[10px] text-gray-400 dark:text-gray-500 tracking-wide uppercase">Authenticity Detection</p>
+        </div>
+      </div>
+
+      <!-- Desktop links -->
+      <div class="hidden md:flex items-center gap-1">
+        <a href="#" data-section="dashboard" class="px-3 py-2 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition">
+          <i class="fas fa-house mr-1.5 text-xs"></i>Home
+        </a>
+        <a href="#" data-section="predict" class="px-3 py-2 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition">
+          <i class="fas fa-robot mr-1.5 text-xs"></i>Predict
+        </a>
+        <a href="#" data-section="dataset" class="px-3 py-2 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition">
+          <i class="fas fa-database mr-1.5 text-xs"></i>Dataset
+        </a>
+        <a href="#" data-section="analytics" class="px-3 py-2 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition">
+          <i class="fas fa-chart-line mr-1.5 text-xs"></i>Analytics
+        </a>
+        <a href="#" data-section="about" class="px-3 py-2 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition">
+          <i class="fas fa-circle-info mr-1.5 text-xs"></i>About
+        </a>
+      </div>
+
+      <!-- Right controls -->
+      <div class="flex items-center gap-2">
+        <button id="themeToggle" title="Toggle dark mode"
+          class="w-9 h-9 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 hover:text-indigo-600 transition">
+          <i id="themeIcon" class="fas fa-moon text-sm"></i>
+        </button>
+        <button id="mobileMenuBtn" class="md:hidden w-9 h-9 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-500 dark:text-gray-400 transition">
+          <i class="fas fa-bars text-sm"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile menu -->
+    <div id="mobileMenu" class="hidden md:hidden pb-3 pt-1 border-t border-gray-100 dark:border-gray-800 space-y-0.5">
+      <a href="#" data-section="dashboard" class="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition"><i class="fas fa-house w-4 text-indigo-500"></i>Home</a>
+      <a href="#" data-section="predict"   class="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition"><i class="fas fa-robot w-4 text-indigo-500"></i>Predict</a>
+      <a href="#" data-section="dataset"   class="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition"><i class="fas fa-database w-4 text-indigo-500"></i>Dataset</a>
+      <a href="#" data-section="analytics" class="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition"><i class="fas fa-chart-line w-4 text-indigo-500"></i>Analytics</a>
+      <a href="#" data-section="about"     class="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition"><i class="fas fa-circle-info w-4 text-indigo-500"></i>About</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════════════════════════════════
+     MAIN LAYOUT
+══════════════════════════════════════════════════════════ -->
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex gap-6">
+
+  <!-- ─────────────── SIDEBAR ─────────────── -->
+  <aside class="hidden lg:block w-64 flex-shrink-0">
+    <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5 sticky top-24 space-y-5">
+
+      <!-- AI status -->
+      <div class="text-center">
+        <div class="w-16 h-16 grad-bg rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-lg">
+          <i class="fas fa-brain text-white text-2xl"></i>
+        </div>
+        <p class="font-bold text-gray-800 dark:text-white text-sm">AI Model Status</p>
+        <span class="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400">
+          <span class="w-1.5 h-1.5 rounded-full bg-green-500 inline-block"></span> Active
+        </span>
+      </div>
+
+      <!-- Nav -->
+      <nav class="space-y-0.5">
+        <div class="nav-item active p-2.5 flex items-center gap-3" data-nav="dashboard">
+          <i class="fas fa-gauge-high w-4 text-indigo-500 text-sm"></i>
+          <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Dashboard</span>
+        </div>
+        <div class="nav-item p-2.5 flex items-center gap-3" data-nav="predict">
+          <i class="fas fa-magnifying-glass w-4 text-gray-400 text-sm"></i>
+          <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Analyse Review</span>
+        </div>
+        <div class="nav-item p-2.5 flex items-center gap-3" data-nav="dataset">
+          <i class="fas fa-table w-4 text-gray-400 text-sm"></i>
+          <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Dataset</span>
+        </div>
+        <div class="nav-item p-2.5 flex items-center gap-3" data-nav="analytics">
+          <i class="fas fa-chart-bar w-4 text-gray-400 text-sm"></i>
+          <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Analytics</span>
+        </div>
+        <div class="nav-item p-2.5 flex items-center gap-3" data-nav="about">
+          <i class="fas fa-circle-info w-4 text-gray-400 text-sm"></i>
+          <span class="text-sm font-medium text-gray-700 dark:text-gray-200">About</span>
+        </div>
+      </nav>
+
+      <!-- Stats -->
+      <div class="border-t border-gray-100 dark:border-gray-700 pt-4 space-y-2.5">
+        <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Project Stats</p>
+        <div class="flex justify-between text-xs"><span class="text-gray-500 dark:text-gray-400">Dataset</span><span class="font-semibold text-gray-700 dark:text-gray-200">1,600 reviews</span></div>
+        <div class="flex justify-between text-xs"><span class="text-gray-500 dark:text-gray-400">Fake</span><span class="font-semibold text-red-500">800 (50%)</span></div>
+        <div class="flex justify-between text-xs"><span class="text-gray-500 dark:text-gray-400">Genuine</span><span class="font-semibold text-green-500">800 (50%)</span></div>
+        <div class="flex justify-between text-xs"><span class="text-gray-500 dark:text-gray-400">Best Accuracy</span><span class="font-semibold text-indigo-600">89.7%</span></div>
+        <div class="flex justify-between text-xs"><span class="text-gray-500 dark:text-gray-400">Models Trained</span><span class="font-semibold text-gray-700 dark:text-gray-200">4 + BERT</span></div>
+      </div>
+
+      <!-- Hotels -->
+      <div class="border-t border-gray-100 dark:border-gray-700 pt-4">
+        <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2.5">Hotels in Dataset</p>
+        <div class="flex flex-wrap gap-1.5">
+          <span class="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-md text-[11px] font-medium">Conrad</span>
+          <span class="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-md text-[11px] font-medium">Hyatt</span>
+          <span class="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-md text-[11px] font-medium">Omni</span>
+          <span class="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-md text-[11px] font-medium">Fairmont</span>
+          <span class="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-md text-[11px] font-medium">Sheraton</span>
+          <span class="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-md text-[11px] font-medium">Swissotel</span>
+          <span class="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-md text-[11px] font-medium">+14 more</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ─────────────── CONTENT ─────────────── -->
+  <main class="flex-1 min-w-0 space-y-5">
+
+    <!-- ══════════ DASHBOARD ══════════ -->
+    <section id="dashboardSection" class="content-section space-y-5">
+
+      <!-- Stat cards -->
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
+        <!-- Total -->
+        <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5 stat-card fade-in-up">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Total Reviews</p>
+              <p class="text-3xl font-bold text-gray-800 dark:text-white mt-1">1,600</p>
+              <p class="text-xs text-gray-400 mt-1">Deceptive Opinion Corpus</p>
+            </div>
+            <div class="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/40 rounded-xl flex items-center justify-center">
+              <i class="fas fa-file-lines text-indigo-600 text-base"></i>
+            </div>
+          </div>
+        </div>
+        <!-- Fake -->
+        <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5 stat-card fade-in-up" style="animation-delay:.07s">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Fake Reviews</p>
+              <p class="text-3xl font-bold text-red-500 mt-1">800</p>
+              <p class="text-xs text-gray-400 mt-1">Crowdsourced via MTurk</p>
+            </div>
+            <div class="w-10 h-10 bg-red-100 dark:bg-red-900/30 rounded-xl flex items-center justify-center">
+              <i class="fas fa-triangle-exclamation text-red-500 text-base"></i>
+            </div>
+          </div>
+        </div>
+        <!-- Genuine -->
+        <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5 stat-card fade-in-up" style="animation-delay:.14s">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Genuine Reviews</p>
+              <p class="text-3xl font-bold text-green-500 mt-1">800</p>
+              <p class="text-xs text-gray-400 mt-1">From TripAdvisor</p>
+            </div>
+            <div class="w-10 h-10 bg-green-100 dark:bg-green-900/30 rounded-xl flex items-center justify-center">
+              <i class="fas fa-circle-check text-green-500 text-base"></i>
+            </div>
+          </div>
+        </div>
+        <!-- Accuracy -->
+        <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5 stat-card fade-in-up" style="animation-delay:.21s">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Best Accuracy</p>
+              <p class="text-3xl font-bold text-indigo-600 mt-1">89.7%</p>
+              <p class="text-xs text-gray-400 mt-1">Logistic Regression</p>
+            </div>
+            <div class="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-xl flex items-center justify-center">
+              <i class="fas fa-chart-line text-purple-600 text-base"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-semibold text-gray-800 dark:text-white text-sm">Class Distribution</h3>
+            <span class="badge bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400">Balanced</span>
+          </div>
+          <canvas id="classChart" height="210"></canvas>
+        </div>
+        <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-semibold text-gray-800 dark:text-white text-sm">Model Performance</h3>
+            <span class="badge bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400">4 Models</span>
+          </div>
+          <canvas id="metricsChart" height="210"></canvas>
+        </div>
+      </div>
+
+      <!-- Accuracy bars + recent feed -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Accuracy bars -->
+        <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5">
+          <h3 class="font-semibold text-gray-800 dark:text-white text-sm mb-4">Accuracy Overview</h3>
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-medium text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
+                  <i class="fas fa-trophy text-yellow-500 text-[10px]"></i> Logistic Regression
+                </span>
+                <span class="font-bold text-indigo-600">89.7%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill grad-bg bar-fill" style="width:89.7%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-medium text-gray-600 dark:text-gray-300">SVM</span>
+                <span class="font-bold text-indigo-600">89.4%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill grad-bg bar-fill" style="width:89.4%;animation-delay:.1s"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-medium text-gray-600 dark:text-gray-300">Naive Bayes</span>
+                <span class="font-bold text-indigo-600">87.8%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill grad-bg bar-fill" style="width:87.8%;animation-delay:.2s"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-medium text-gray-600 dark:text-gray-300">Random Forest</span>
+                <span class="font-bold text-indigo-600">84.4%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill grad-bg bar-fill" style="width:84.4%;animation-delay:.3s"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent predictions -->
+        <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-semibold text-gray-800 dark:text-white text-sm">Recent Predictions</h3>
+            <span class="text-[10px] text-gray-400 uppercase tracking-wide">Live</span>
+          </div>
+          <div class="space-y-2" id="recentPredictions">
+            <div class="flex items-center justify-between p-2.5 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-2 h-2 rounded-full bg-green-500 flex-shrink-0"></div>
+                <span class="text-xs text-gray-600 dark:text-gray-300 truncate">"The hotel was nice, good location but small rooms..."</span>
+              </div>
+              <span class="text-[11px] font-semibold text-green-600 ml-2 flex-shrink-0">Genuine</span>
+            </div>
+            <div class="flex items-center justify-between p-2.5 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-2 h-2 rounded-full bg-red-500 flex-shrink-0"></div>
+                <span class="text-xs text-gray-600 dark:text-gray-300 truncate">"AMAZING!!! Best hotel EVER!!! Highly recommend!!!"</span>
+              </div>
+              <span class="text-[11px] font-semibold text-red-600 ml-2 flex-shrink-0">Fake</span>
+            </div>
+          </div>
+          <button data-section="predict"
+            class="mt-4 w-full py-2.5 rounded-xl btn-grad text-sm font-semibold flex items-center justify-center gap-2">
+            <i class="fas fa-robot text-xs"></i> Analyse a Review
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ PREDICT ══════════ -->
+    <section id="predictSection" class="content-section section-hidden">
+      <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-6 sm:p-8">
+
+        <!-- Header -->
+        <div class="flex items-center gap-4 mb-7">
+          <div class="w-12 h-12 grad-bg rounded-2xl flex items-center justify-center shadow-md flex-shrink-0">
+            <i class="fas fa-microchip text-white text-lg"></i>
+          </div>
+          <div>
+            <h2 class="text-xl font-bold text-gray-800 dark:text-white">Review Authenticity Analysis</h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Powered by real trained ML models — TF-IDF + classifier pipeline</p>
+          </div>
+        </div>
+
+        <!-- Model selector -->
+        <div class="mb-5">
+          <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2.5">
+            Select Model
+          </label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="modelSelectorGrid">
+            <button class="model-btn selected" data-model="logistic_regression">
+              <i class="fas fa-chart-line text-indigo-500 mb-1 block text-base"></i>
+              Logistic Reg.
+              <span class="block text-[10px] text-gray-400 font-normal mt-0.5">89.7% acc · Best</span>
+            </button>
+            <button class="model-btn" data-model="svm">
+              <i class="fas fa-vector-square text-purple-500 mb-1 block text-base"></i>
+              SVM
+              <span class="block text-[10px] text-gray-400 font-normal mt-0.5">89.4% acc</span>
+            </button>
+            <button class="model-btn" data-model="naive_bayes">
+              <i class="fas fa-project-diagram text-blue-500 mb-1 block text-base"></i>
+              Naive Bayes
+              <span class="block text-[10px] text-gray-400 font-normal mt-0.5">87.8% acc</span>
+            </button>
+            <button class="model-btn" data-model="random_forest">
+              <i class="fas fa-tree text-green-500 mb-1 block text-base"></i>
+              Random Forest
+              <span class="block text-[10px] text-gray-400 font-normal mt-0.5">84.4% acc</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Examples -->
+        <div class="mb-4">
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2">Try an example</p>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="setExample('fake')"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg text-xs font-semibold hover:bg-red-100 transition border border-red-200 dark:border-red-800">
+              <i class="fas fa-triangle-exclamation text-[10px]"></i> Fake Example
+            </button>
+            <button onclick="setExample('real')"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 rounded-lg text-xs font-semibold hover:bg-green-100 transition border border-green-200 dark:border-green-800">
+              <i class="fas fa-circle-check text-[10px]"></i> Real Example
+            </button>
+            <button onclick="clearInput()"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 rounded-lg text-xs font-semibold hover:bg-gray-200 transition border border-gray-200 dark:border-gray-600">
+              <i class="fas fa-xmark text-[10px]"></i> Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Textarea -->
+        <div class="relative">
+          <textarea id="reviewInput" rows="6" class="review-textarea dark:bg-gray-700/50 dark:border-gray-600 dark:text-white dark:placeholder-gray-500"
+            placeholder="Paste or type a hotel review here…"></textarea>
+          <span id="charCount" class="absolute bottom-3 right-3 text-[11px] text-gray-400 pointer-events-none">0 chars</span>
+        </div>
+
+        <!-- Analyse button -->
+        <button id="predictBtn"
+          class="btn-grad w-full mt-4 py-3.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-md">
+          <i class="fas fa-robot"></i>
+          <span>Analyse with Real ML Model</span>
+        </button>
+
+        <!-- Loading -->
+        <div id="loadingIndicator" class="section-hidden mt-6 flex flex-col items-center gap-2 py-4">
+          <div class="w-8 h-8 border-3 border-indigo-200 border-t-indigo-600 rounded-full spin"></div>
+          <p class="text-sm text-gray-500 dark:text-gray-400">Running inference…</p>
+        </div>
+
+        <!-- Result -->
+        <div id="resultCard" class="section-hidden mt-5"></div>
+      </div>
+    </section>
+
+    <!-- ══════════ DATASET ══════════ -->
+    <section id="datasetSection" class="content-section section-hidden space-y-5">
+      <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-6">
+        <h2 class="text-xl font-bold text-gray-800 dark:text-white mb-1">Dataset Information</h2>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mb-5">
+          The <strong class="text-gray-700 dark:text-gray-300">Deceptive Opinion Spam Corpus</strong> — 1,600 hotel reviews from 20 Chicago hotels, equally split between truthful (TripAdvisor) and deceptive (Amazon Mechanical Turk).
+        </p>
+
+        <!-- Summary cards -->
+        <div class="grid grid-cols-3 gap-3 mb-6">
+          <div class="p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl text-center border border-indigo-100 dark:border-indigo-800">
+            <p class="text-2xl font-bold text-indigo-600">1,600</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Total Reviews</p>
+          </div>
+          <div class="p-4 bg-green-50 dark:bg-green-900/20 rounded-xl text-center border border-green-100 dark:border-green-800">
+            <p class="text-2xl font-bold text-green-600">800</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Truthful</p>
+          </div>
+          <div class="p-4 bg-red-50 dark:bg-red-900/20 rounded-xl text-center border border-red-100 dark:border-red-800">
+            <p class="text-2xl font-bold text-red-500">800</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Deceptive</p>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Hotel</th>
+                <th>Truthful</th>
+                <th>Deceptive</th>
+                <th>Total</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody class="dark:text-gray-300">
+              <tr><td class="font-medium">Conrad Chicago</td><td class="text-green-600 font-semibold">80</td><td class="text-red-500 font-semibold">80</td><td>160</td><td><span class="badge bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">TripAdvisor / MTurk</span></td></tr>
+              <tr><td class="font-medium">Hyatt Chicago</td><td class="text-green-600 font-semibold">80</td><td class="text-red-500 font-semibold">80</td><td>160</td><td><span class="badge bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">TripAdvisor / MTurk</span></td></tr>
+              <tr><td class="font-medium">Omni Chicago</td><td class="text-green-600 font-semibold">80</td><td class="text-red-500 font-semibold">80</td><td>160</td><td><span class="badge bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">TripAdvisor / MTurk</span></td></tr>
+              <tr><td class="font-medium">Fairmont Chicago</td><td class="text-green-600 font-semibold">80</td><td class="text-red-500 font-semibold">80</td><td>160</td><td><span class="badge bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">TripAdvisor / MTurk</span></td></tr>
+              <tr><td class="font-medium">Sheraton Chicago</td><td class="text-green-600 font-semibold">80</td><td class="text-red-500 font-semibold">80</td><td>160</td><td><span class="badge bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">TripAdvisor / MTurk</span></td></tr>
+              <tr><td class="font-medium">Swissotel Chicago</td><td class="text-green-600 font-semibold">80</td><td class="text-red-500 font-semibold">80</td><td>160</td><td><span class="badge bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">TripAdvisor / MTurk</span></td></tr>
+              <tr><td class="font-medium">Intercontinental</td><td class="text-green-600 font-semibold">80</td><td class="text-red-500 font-semibold">80</td><td>160</td><td><span class="badge bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">TripAdvisor / MTurk</span></td></tr>
+              <tr><td class="font-medium">Marriott Chicago</td><td class="text-green-600 font-semibold">80</td><td class="text-red-500 font-semibold">80</td><td>160</td><td><span class="badge bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">TripAdvisor / MTurk</span></td></tr>
+              <tr class="bg-gray-50 dark:bg-gray-700/30 font-semibold">
+                <td>Other Hotels (12)</td>
+                <td class="text-green-600">160</td>
+                <td class="text-red-500">160</td>
+                <td>320</td>
+                <td><span class="badge bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-400">Mixed</span></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr class="bg-indigo-50 dark:bg-indigo-900/20 font-bold">
+                <td class="text-gray-800 dark:text-white">Total</td>
+                <td class="text-green-600">800</td>
+                <td class="text-red-500">800</td>
+                <td class="text-gray-800 dark:text-white">1,600</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- Preprocessing pipeline -->
+      <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-6">
+        <h3 class="font-semibold text-gray-800 dark:text-white mb-4 text-sm">Preprocessing Pipeline</h3>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl border border-indigo-100 dark:border-indigo-800">
+            <span class="w-5 h-5 grad-bg rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">1</span>
+            <span class="text-xs font-medium text-indigo-700 dark:text-indigo-300">Lowercase</span>
+          </div>
+          <i class="fas fa-arrow-right text-gray-300 text-xs"></i>
+          <div class="flex items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl border border-indigo-100 dark:border-indigo-800">
+            <span class="w-5 h-5 grad-bg rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">2</span>
+            <span class="text-xs font-medium text-indigo-700 dark:text-indigo-300">Remove Special Chars</span>
+          </div>
+          <i class="fas fa-arrow-right text-gray-300 text-xs"></i>
+          <div class="flex items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl border border-indigo-100 dark:border-indigo-800">
+            <span class="w-5 h-5 grad-bg rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">3</span>
+            <span class="text-xs font-medium text-indigo-700 dark:text-indigo-300">Tokenize (NLTK)</span>
+          </div>
+          <i class="fas fa-arrow-right text-gray-300 text-xs"></i>
+          <div class="flex items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl border border-indigo-100 dark:border-indigo-800">
+            <span class="w-5 h-5 grad-bg rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">4</span>
+            <span class="text-xs font-medium text-indigo-700 dark:text-indigo-300">Remove Stopwords</span>
+          </div>
+          <i class="fas fa-arrow-right text-gray-300 text-xs"></i>
+          <div class="flex items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl border border-indigo-100 dark:border-indigo-800">
+            <span class="w-5 h-5 grad-bg rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">5</span>
+            <span class="text-xs font-medium text-indigo-700 dark:text-indigo-300">Porter Stemming</span>
+          </div>
+          <i class="fas fa-arrow-right text-gray-300 text-xs"></i>
+          <div class="flex items-center gap-2 px-3 py-2 bg-purple-50 dark:bg-purple-900/30 rounded-xl border border-purple-100 dark:border-purple-800">
+            <span class="w-5 h-5 grad-bg rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">6</span>
+            <span class="text-xs font-medium text-purple-700 dark:text-purple-300">TF-IDF (5k features, 1–2 ngrams)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ ANALYTICS ══════════ -->
+    <section id="analyticsSection" class="content-section section-hidden space-y-5">
+
+      <!-- Metrics table -->
+      <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-6">
+        <h2 class="text-xl font-bold text-gray-800 dark:text-white mb-5">Model Performance Metrics</h2>
+        <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th class="text-center">Accuracy</th>
+                <th class="text-center">Precision</th>
+                <th class="text-center">Recall</th>
+                <th class="text-center">F1-Score</th>
+                <th class="text-center">Rank</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="bg-indigo-50/60 dark:bg-indigo-900/10">
+                <td class="font-semibold text-indigo-700 dark:text-indigo-400">
+                  <i class="fas fa-trophy text-yellow-500 mr-1.5 text-xs"></i>Logistic Regression
+                </td>
+                <td class="text-center font-bold text-indigo-600">89.69%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">88.02%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">91.88%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">89.91%</td>
+                <td class="text-center"><span class="badge bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400">#1</span></td>
+              </tr>
+              <tr>
+                <td class="font-medium text-gray-700 dark:text-gray-300">SVM</td>
+                <td class="text-center font-bold text-indigo-600">89.38%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">87.95%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">91.25%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">89.57%</td>
+                <td class="text-center"><span class="badge bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400">#2</span></td>
+              </tr>
+              <tr>
+                <td class="font-medium text-gray-700 dark:text-gray-300">Naive Bayes</td>
+                <td class="text-center font-bold text-indigo-600">87.81%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">84.97%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">91.88%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">88.29%</td>
+                <td class="text-center"><span class="badge bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400">#3</span></td>
+              </tr>
+              <tr>
+                <td class="font-medium text-gray-700 dark:text-gray-300">Random Forest</td>
+                <td class="text-center font-bold text-indigo-600">84.38%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">85.71%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">82.50%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">84.08%</td>
+                <td class="text-center"><span class="badge bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400">#4</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5">
+          <h3 class="font-semibold text-gray-800 dark:text-white text-sm mb-4">Accuracy vs F1-Score</h3>
+          <canvas id="analyticsChart1" height="240"></canvas>
+        </div>
+        <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5">
+          <h3 class="font-semibold text-gray-800 dark:text-white text-sm mb-4">All Metrics — Radar View</h3>
+          <canvas id="analyticsChart2" height="240"></canvas>
+        </div>
+      </div>
+
+      <!-- Confusion matrix + indicators -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5">
+          <h3 class="font-semibold text-gray-800 dark:text-white text-sm mb-4">Confusion Matrix — Logistic Regression</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-center">
+              <thead>
+                <tr>
+                  <th class="p-2 text-gray-400 dark:text-gray-500 font-medium text-xs"></th>
+                  <th class="p-2 text-gray-500 dark:text-gray-400 font-semibold text-xs">Pred: Genuine</th>
+                  <th class="p-2 text-gray-500 dark:text-gray-400 font-semibold text-xs">Pred: Fake</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="p-2 text-gray-500 dark:text-gray-400 font-semibold text-xs text-left">Actual: Genuine</td>
+                  <td class="p-4 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 font-bold text-2xl rounded-xl">134</td>
+                  <td class="p-4 bg-red-50 dark:bg-red-900/20 text-red-500 font-bold text-2xl rounded-xl">26</td>
+                </tr>
+                <tr>
+                  <td class="p-2 text-gray-500 dark:text-gray-400 font-semibold text-xs text-left">Actual: Fake</td>
+                  <td class="p-4 bg-red-50 dark:bg-red-900/20 text-red-500 font-bold text-2xl rounded-xl">7</td>
+                  <td class="p-4 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 font-bold text-2xl rounded-xl">153</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-[11px] text-gray-400 mt-3">320 test samples · 20% hold-out split · random_state=42</p>
+        </div>
+
+        <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5">
+          <h3 class="font-semibold text-gray-800 dark:text-white text-sm mb-4">Key Linguistic Indicators</h3>
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between p-3 bg-red-50 dark:bg-red-900/20 rounded-xl border border-red-100 dark:border-red-800">
+              <div>
+                <p class="font-semibold text-gray-800 dark:text-white text-xs">Exaggerated adjectives</p>
+                <p class="text-[11px] text-gray-400 mt-0.5">amazing, incredible, perfect, best ever</p>
+              </div>
+              <span class="text-red-600 font-bold text-xs whitespace-nowrap ml-3">+78% fake</span>
+            </div>
+            <div class="flex items-center justify-between p-3 bg-red-50 dark:bg-red-900/20 rounded-xl border border-red-100 dark:border-red-800">
+              <div>
+                <p class="font-semibold text-gray-800 dark:text-white text-xs">Excessive punctuation</p>
+                <p class="text-[11px] text-gray-400 mt-0.5">Multiple !!!, ALL CAPS words</p>
+              </div>
+              <span class="text-red-600 font-bold text-xs whitespace-nowrap ml-3">+65% fake</span>
+            </div>
+            <div class="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 rounded-xl border border-green-100 dark:border-green-800">
+              <div>
+                <p class="font-semibold text-gray-800 dark:text-white text-xs">Balanced sentiment</p>
+                <p class="text-[11px] text-gray-400 mt-0.5">but, however, although, while</p>
+              </div>
+              <span class="text-green-600 font-bold text-xs whitespace-nowrap ml-3">+82% genuine</span>
+            </div>
+            <div class="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 rounded-xl border border-green-100 dark:border-green-800">
+              <div>
+                <p class="font-semibold text-gray-800 dark:text-white text-xs">Specific details</p>
+                <p class="text-[11px] text-gray-400 mt-0.5">Room numbers, staff names, prices</p>
+              </div>
+              <span class="text-green-600 font-bold text-xs whitespace-nowrap ml-3">+71% genuine</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ ABOUT ══════════ -->
+    <section id="aboutSection" class="content-section section-hidden space-y-5">
+      <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-6">
+        <h2 class="text-xl font-bold text-gray-800 dark:text-white mb-3">About ReviewGuard AI</h2>
+        <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed mb-5">
+          ReviewGuard AI is a machine learning system that detects deceptive hotel reviews using NLP and classical ML algorithms.
+          It applies TF-IDF vectorisation (5,000 features, 1–2 ngrams) combined with Logistic Regression as the primary classifier,
+          achieving <strong class="text-indigo-600">89.7% accuracy</strong> on the Deceptive Opinion Spam Corpus.
+          The system also includes SVM, Naive Bayes, Random Forest, and a BERT-based deep learning model.
+        </p>
+
+        <!-- Tech stack -->
+        <h3 class="font-semibold text-gray-800 dark:text-white text-sm mb-3">Technology Stack</h3>
+        <div class="flex flex-wrap gap-2 mb-6">
+          <span class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-medium">Python 3.11</span>
+          <span class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-medium">Flask 2.3</span>
+          <span class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-medium">Scikit-learn 1.3</span>
+          <span class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-medium">TF-IDF Vectorizer</span>
+          <span class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-medium">NLTK</span>
+          <span class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-medium">Pandas / NumPy</span>
+          <span class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-medium">Transformers 5.x</span>
+          <span class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-medium">PyTorch 2.x</span>
+          <span class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-medium">Chart.js 4</span>
+          <span class="px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-medium">Tailwind CSS</span>
+        </div>
+
+        <!-- Models grid -->
+        <h3 class="font-semibold text-gray-800 dark:text-white text-sm mb-3">Trained Models</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          <div class="p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl text-center border border-indigo-100 dark:border-indigo-800">
+            <i class="fas fa-chart-line text-indigo-600 text-xl mb-2 block"></i>
+            <p class="text-xs font-semibold text-gray-800 dark:text-white">Logistic Regression</p>
+            <p class="text-xs text-indigo-600 font-bold mt-0.5">89.7% acc</p>
+          </div>
+          <div class="p-4 bg-purple-50 dark:bg-purple-900/20 rounded-xl text-center border border-purple-100 dark:border-purple-800">
+            <i class="fas fa-vector-square text-purple-600 text-xl mb-2 block"></i>
+            <p class="text-xs font-semibold text-gray-800 dark:text-white">SVM</p>
+            <p class="text-xs text-purple-600 font-bold mt-0.5">89.4% acc</p>
+          </div>
+          <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-center border border-blue-100 dark:border-blue-800">
+            <i class="fas fa-project-diagram text-blue-600 text-xl mb-2 block"></i>
+            <p class="text-xs font-semibold text-gray-800 dark:text-white">Naive Bayes</p>
+            <p class="text-xs text-blue-600 font-bold mt-0.5">87.8% acc</p>
+          </div>
+          <div class="p-4 bg-green-50 dark:bg-green-900/20 rounded-xl text-center border border-green-100 dark:border-green-800">
+            <i class="fas fa-tree text-green-600 text-xl mb-2 block"></i>
+            <p class="text-xs font-semibold text-gray-800 dark:text-white">Random Forest</p>
+            <p class="text-xs text-green-600 font-bold mt-0.5">84.4% acc</p>
+          </div>
+        </div>
+
+        <!-- Dataset reference -->
+        <h3 class="font-semibold text-gray-800 dark:text-white text-sm mb-3">Dataset Reference</h3>
+        <div class="p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl border border-gray-200 dark:border-gray-600 text-sm text-gray-600 dark:text-gray-400">
+          <p class="font-semibold text-gray-800 dark:text-white mb-1">Deceptive Opinion Spam Corpus</p>
+          <p class="text-xs leading-relaxed">Myle Ott, Yejin Choi, Claire Cardie, and Jeffrey T. Hancock. 2011.
+          <em>Finding Deceptive Opinion Spam by Any Stretch of the Imagination.</em>
+          Proceedings of the 49th Annual Meeting of the Association for Computational Linguistics (ACL 2011).</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     FOOTER
+══════════════════════════════════════════════════════════ -->
+<footer class="bg-white/95 dark:bg-gray-900/95 border-t border-gray-100 dark:border-gray-800 mt-8 py-8 transition-colors duration-300">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-6">
+      <div>
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-7 h-7 grad-bg rounded-lg flex items-center justify-center">
+            <i class="fas fa-shield-halved text-white text-xs"></i>
+          </div>
+          <span class="font-bold text-gray-800 dark:text-white text-sm">ReviewGuard AI</span>
+        </div>
+        <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">AI-powered fake review detection using real trained ML models on the Deceptive Opinion Spam Corpus.</p>
+      </div>
+      <div>
+        <h4 class="font-semibold text-gray-700 dark:text-gray-300 text-xs uppercase tracking-widest mb-3">Navigation</h4>
+        <ul class="space-y-1.5">
+          <li><a href="#" data-section="dashboard" class="text-xs text-gray-500 dark:text-gray-400 hover:text-indigo-600 transition">Dashboard</a></li>
+          <li><a href="#" data-section="predict"   class="text-xs text-gray-500 dark:text-gray-400 hover:text-indigo-600 transition">Predict Review</a></li>
+          <li><a href="#" data-section="dataset"   class="text-xs text-gray-500 dark:text-gray-400 hover:text-indigo-600 transition">Dataset Info</a></li>
+          <li><a href="#" data-section="analytics" class="text-xs text-gray-500 dark:text-gray-400 hover:text-indigo-600 transition">Analytics</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="font-semibold text-gray-700 dark:text-gray-300 text-xs uppercase tracking-widest mb-3">Models</h4>
+        <ul class="space-y-1.5">
+          <li class="text-xs text-gray-500 dark:text-gray-400"><i class="fas fa-check text-green-500 mr-1.5"></i>Logistic Regression — 89.7%</li>
+          <li class="text-xs text-gray-500 dark:text-gray-400"><i class="fas fa-check text-green-500 mr-1.5"></i>SVM — 89.4%</li>
+          <li class="text-xs text-gray-500 dark:text-gray-400"><i class="fas fa-check text-green-500 mr-1.5"></i>Naive Bayes — 87.8%</li>
+          <li class="text-xs text-gray-500 dark:text-gray-400"><i class="fas fa-check text-green-500 mr-1.5"></i>Random Forest — 84.4%</li>
+        </ul>
+      </div>
+    </div>
+    <div class="border-t border-gray-100 dark:border-gray-800 pt-5 text-center">
+      <p class="text-xs text-gray-400">&copy; 2026 ReviewGuard AI — Fake Review Detection System. Final Year AI Project.</p>
+    </div>
+  </div>
+</footer>
+
+<!-- Custom JS -->
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

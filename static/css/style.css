@@ -1,0 +1,223 @@
+/* ============================================================
+   ReviewGuard AI — Custom Stylesheet
+   ============================================================ */
+
+/* ── Base ─────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh;
+  transition: background 0.3s ease;
+}
+
+/* ── Scrollbar ────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 10px; }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  border-radius: 10px;
+}
+
+/* ── Gradient helpers ─────────────────────────────────────── */
+.grad-bg  { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+.grad-text {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── Glass card ───────────────────────────────────────────── */
+.glass {
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-radius: 1.25rem;
+  box-shadow: 0 4px 6px -1px rgba(0,0,0,.07),
+              0 20px 40px -8px rgba(0,0,0,.10);
+  border: 1px solid rgba(255,255,255,0.6);
+}
+
+/* ── Gradient button ──────────────────────────────────────── */
+.btn-grad {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
+}
+.btn-grad:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(102, 126, 234, 0.45);
+}
+.btn-grad:active:not(:disabled) { transform: translateY(0); }
+.btn-grad:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* ── Stat card hover ──────────────────────────────────────── */
+.stat-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.stat-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 20px 40px rgba(0,0,0,.14);
+}
+
+/* ── Sidebar nav item ─────────────────────────────────────── */
+.nav-item {
+  transition: background 0.2s ease, transform 0.2s ease;
+  cursor: pointer;
+  border-radius: 0.75rem;
+  user-select: none;
+}
+.nav-item:hover { background: rgba(102,126,234,.10); transform: translateX(4px); }
+.nav-item.active {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: #fff !important;
+}
+.nav-item.active i,
+.nav-item.active span { color: #fff !important; }
+
+/* ── Animations ───────────────────────────────────────────── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(22px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fade-in-up { animation: fadeInUp 0.5s ease-out both; }
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.fade-in { animation: fadeIn 0.4s ease-out both; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin 0.8s linear infinite; }
+
+@keyframes fillBar { from { width: 0; } }
+.bar-fill { animation: fillBar 0.9s cubic-bezier(.4,0,.2,1) both; }
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.scale-in { animation: scaleIn 0.4s ease-out both; }
+
+/* ── Progress bar ─────────────────────────────────────────── */
+.progress-track {
+  background: #e5e7eb;
+  border-radius: 9999px;
+  overflow: hidden;
+  height: 8px;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 0.9s cubic-bezier(.4,0,.2,1);
+}
+
+/* ── Model selector buttons ───────────────────────────────── */
+.model-btn {
+  border: 2px solid #e5e7eb;
+  border-radius: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #6b7280;
+  background: #fff;
+  line-height: 1.4;
+}
+.model-btn:hover { border-color: #a5b4fc; background: #eef2ff; color: #4f46e5; }
+.model-btn.selected {
+  border-color: #667eea;
+  background: linear-gradient(135deg, #eef2ff, #f5f3ff);
+  color: #4f46e5;
+}
+
+/* ── Toast ────────────────────────────────────────────────── */
+.toast {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 9999;
+  padding: 0.875rem 1.25rem;
+  border-radius: 0.875rem;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: 0 10px 30px rgba(0,0,0,.2);
+  animation: fadeInUp 0.35s ease-out both;
+  max-width: 320px;
+}
+
+/* ── Badge ────────────────────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* ── Table ────────────────────────────────────────────────── */
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.data-table thead tr { background: #f8fafc; }
+.data-table th {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-weight: 600;
+  color: #64748b;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.data-table td { padding: 0.75rem 1rem; color: #374151; }
+.data-table tbody tr {
+  border-top: 1px solid #f1f5f9;
+  transition: background 0.15s;
+}
+.data-table tbody tr:hover { background: #f8fafc; }
+
+/* ── Textarea ─────────────────────────────────────────────── */
+.review-textarea {
+  width: 100%;
+  border: 2px solid #e5e7eb;
+  border-radius: 0.875rem;
+  padding: 1rem;
+  font-size: 0.9rem;
+  font-family: 'Inter', sans-serif;
+  resize: vertical;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  outline: none;
+  color: #1f2937;
+  background: #fafafa;
+  line-height: 1.6;
+}
+.review-textarea:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102,126,234,.15);
+  background: #fff;
+}
+.review-textarea::placeholder { color: #9ca3af; }
+
+/* ── Result card states ───────────────────────────────────── */
+.result-fake    { background: #fff5f5; border: 2px solid #fca5a5; }
+.result-genuine { background: #f0fdf4; border: 2px solid #86efac; }
+
+/* ── Confidence ring ──────────────────────────────────────── */
+.ring-track { stroke: #e5e7eb; }
+.ring-fill  { stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+
+/* ── Section hidden ───────────────────────────────────────── */
+.section-hidden { display: none !important; }
+
+/* ── Responsive tweaks ────────────────────────────────────── */
+@media (max-width: 768px) {
+  .glass { border-radius: 1rem; }
+}
