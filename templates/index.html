@@ -262,17 +262,20 @@
             <div>
               <div class="flex justify-between text-xs mb-1.5">
                 <span class="font-medium text-gray-600 dark:text-gray-300">Naive Bayes</span>
-                <span class="font-bold text-indigo-600">87.8%</span>
+                <span class="font-bold text-indigo-600">88.1%</span>
               </div>
-              <div class="progress-track"><div class="progress-fill grad-bg bar-fill" style="width:87.8%;animation-delay:.2s"></div></div>
+              <div class="progress-track"><div class="progress-fill grad-bg bar-fill" style="width:88.1%;animation-delay:.2s"></div></div>
             </div>
             <div>
               <div class="flex justify-between text-xs mb-1.5">
                 <span class="font-medium text-gray-600 dark:text-gray-300">Random Forest</span>
-                <span class="font-bold text-indigo-600">84.4%</span>
+                <span class="font-bold text-indigo-600">86.9%</span>
               </div>
-              <div class="progress-track"><div class="progress-fill grad-bg bar-fill" style="width:84.4%;animation-delay:.3s"></div></div>
+              <div class="progress-track"><div class="progress-fill grad-bg bar-fill" style="width:86.9%;animation-delay:.3s"></div></div>
             </div>
+            <p class="text-[10px] text-gray-400 mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+              <i class="fas fa-circle-info mr-1"></i>All models tuned via GridSearchCV · 5-fold cross-validated
+            </p>
           </div>
         </div>
 
@@ -512,59 +515,103 @@
                 <th class="text-center">Precision</th>
                 <th class="text-center">Recall</th>
                 <th class="text-center">F1-Score</th>
+                <th class="text-center">ROC-AUC</th>
+                <th class="text-center">CV F1 ±std</th>
                 <th class="text-center">Rank</th>
               </tr>
             </thead>
             <tbody>
               <tr class="bg-indigo-50/60 dark:bg-indigo-900/10">
-                <td class="font-semibold text-indigo-700 dark:text-indigo-400">
-                  <i class="fas fa-trophy text-yellow-500 mr-1.5 text-xs"></i>Logistic Regression
+                <td>
+                  <p class="font-semibold text-indigo-700 dark:text-indigo-400">
+                    <i class="fas fa-trophy text-yellow-500 mr-1.5 text-xs"></i>Logistic Regression
+                  </p>
+                  <p class="text-[10px] text-gray-400 mt-0.5">C=1, penalty=l2, solver=lbfgs</p>
                 </td>
                 <td class="text-center font-bold text-indigo-600">89.69%</td>
                 <td class="text-center text-gray-600 dark:text-gray-300">88.02%</td>
                 <td class="text-center text-gray-600 dark:text-gray-300">91.88%</td>
                 <td class="text-center text-gray-600 dark:text-gray-300">89.91%</td>
+                <td class="text-center font-semibold text-purple-600">94.34%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">88.58% ±1.78</td>
                 <td class="text-center"><span class="badge bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400">#1</span></td>
               </tr>
               <tr>
-                <td class="font-medium text-gray-700 dark:text-gray-300">SVM</td>
+                <td>
+                  <p class="font-medium text-gray-700 dark:text-gray-300">SVM</p>
+                  <p class="text-[10px] text-gray-400 mt-0.5">C=1, kernel=rbf, gamma=scale</p>
+                </td>
                 <td class="text-center font-bold text-indigo-600">89.38%</td>
                 <td class="text-center text-gray-600 dark:text-gray-300">87.95%</td>
                 <td class="text-center text-gray-600 dark:text-gray-300">91.25%</td>
                 <td class="text-center text-gray-600 dark:text-gray-300">89.57%</td>
+                <td class="text-center font-semibold text-purple-600">94.73%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">88.47% ±1.70</td>
                 <td class="text-center"><span class="badge bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400">#2</span></td>
               </tr>
               <tr>
-                <td class="font-medium text-gray-700 dark:text-gray-300">Naive Bayes</td>
-                <td class="text-center font-bold text-indigo-600">87.81%</td>
-                <td class="text-center text-gray-600 dark:text-gray-300">84.97%</td>
+                <td>
+                  <p class="font-medium text-gray-700 dark:text-gray-300">Naive Bayes</p>
+                  <p class="text-[10px] text-gray-400 mt-0.5">alpha=0.5</p>
+                </td>
+                <td class="text-center font-bold text-indigo-600">88.12%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">85.47%</td>
                 <td class="text-center text-gray-600 dark:text-gray-300">91.88%</td>
-                <td class="text-center text-gray-600 dark:text-gray-300">88.29%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">88.55%</td>
+                <td class="text-center font-semibold text-purple-600">94.08%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">88.83% ±1.71</td>
                 <td class="text-center"><span class="badge bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400">#3</span></td>
               </tr>
               <tr>
-                <td class="font-medium text-gray-700 dark:text-gray-300">Random Forest</td>
-                <td class="text-center font-bold text-indigo-600">84.38%</td>
-                <td class="text-center text-gray-600 dark:text-gray-300">85.71%</td>
-                <td class="text-center text-gray-600 dark:text-gray-300">82.50%</td>
-                <td class="text-center text-gray-600 dark:text-gray-300">84.08%</td>
+                <td>
+                  <p class="font-medium text-gray-700 dark:text-gray-300">Random Forest</p>
+                  <p class="text-[10px] text-gray-400 mt-0.5">n_estimators=200, max_features=log2</p>
+                </td>
+                <td class="text-center font-bold text-indigo-600">86.88%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">87.34%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">86.25%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">86.79%</td>
+                <td class="text-center font-semibold text-purple-600">93.68%</td>
+                <td class="text-center text-gray-600 dark:text-gray-300">87.07% ±1.71</td>
                 <td class="text-center"><span class="badge bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400">#4</span></td>
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <!-- CV explanation banner -->
+        <div class="mt-4 p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl border border-indigo-100 dark:border-indigo-800 flex items-start gap-3">
+          <i class="fas fa-circle-info text-indigo-500 mt-0.5 flex-shrink-0"></i>
+          <div class="text-xs text-indigo-700 dark:text-indigo-300 leading-relaxed">
+            <strong>Methodology:</strong> All models were tuned using <strong>GridSearchCV</strong> (5-fold inner CV on training set),
+            then evaluated with <strong>5-fold Stratified Cross-Validation</strong> on the full dataset.
+            The low standard deviation (±1.7–1.8%) across folds confirms results are consistent and not a lucky split.
+            Final metrics are from the held-out 20% test set.
+          </div>
         </div>
       </div>
 
       <!-- Charts -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5">
-          <h3 class="font-semibold text-gray-800 dark:text-white text-sm mb-4">Accuracy vs F1-Score</h3>
+          <h3 class="font-semibold text-gray-800 dark:text-white text-sm mb-4">Accuracy vs F1 vs ROC-AUC</h3>
           <canvas id="analyticsChart1" height="240"></canvas>
         </div>
         <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5">
           <h3 class="font-semibold text-gray-800 dark:text-white text-sm mb-4">All Metrics — Radar View</h3>
           <canvas id="analyticsChart2" height="240"></canvas>
         </div>
+      </div>
+
+      <!-- CV chart -->
+      <div class="glass dark:bg-gray-800/95 dark:border-gray-700 p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-semibold text-gray-800 dark:text-white text-sm">Test F1 vs Cross-Validation F1 (5-fold)</h3>
+          <span class="badge bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400 text-[10px]">
+            Proves results aren't a lucky split
+          </span>
+        </div>
+        <canvas id="analyticsChart3" height="160"></canvas>
       </div>
 
       <!-- Confusion matrix + indicators -->
